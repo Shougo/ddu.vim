@@ -2547,10 +2547,9 @@ function item2Key(item: DduItem) {
 
 function makeConverterCacheKey(item: DduItem): string | null {
   const action = item.action as Record<string, unknown> | undefined;
-  const id = (action?.["path"] as string | undefined) || item.word;
-  if (!id) return null;
-  const ver = action?.["mtime"] ?? action?.["version"] ?? "";
-  return `${id}::${ver}`;
+  if (!action?.["path"] && !item.word) return null;
+  // NOTE: "path" is not unique.  Items may point to other lines of the file.
+  return JSON.stringify([item.__sourceIndex, item.word, item.treePath, action]);
 }
 
 function serializeCacheItem(item: DduItem): DduItem {
