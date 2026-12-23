@@ -2362,6 +2362,8 @@ export class Ddu {
       // Run converters only on cache-miss items
       const freshlyConverted: DduItem[] = [];
       for (const item of missItems) {
+        // NOTE: Converters may change "word" or "action".
+        const key = makeConverterCacheKey(item);
         const converted = await callFilters(
           denops,
           this.#loader,
@@ -2373,21 +2375,18 @@ export class Ddu {
           [item],
         );
         freshlyConverted.push(...converted);
-      }
 
-      // Cache newly converted items, but store ONLY converter-produced
-      // highlights (after - before).
-      for (const item of freshlyConverted) {
-        const key = makeConverterCacheKey(item);
-        if (key !== null) {
+        // Cache the converted item, but store ONLY converter-produced
+        // highlights (after - before).
+        if (key !== null && converted.length === 1) {
           try {
             const before = preHighlights.get(key) ?? [];
-            const after = Array.isArray(item.highlights)
-              ? item.highlights as ItemHighlight[]
+            const after = Array.isArray(converted[0].highlights)
+              ? converted[0].highlights as ItemHighlight[]
               : [];
             const converterOnly = diffHighlights(before, after);
 
-            const cacheVal = serializeCacheItem(item);
+            const cacheVal = serializeCacheItem(converted[0]);
             // Store converter-only highlights in cache value
             cacheVal.highlights = converterOnly;
             this.#converterCache.set(key, cacheVal);
@@ -2549,7 +2548,17 @@ function makeConverterCacheKey(item: DduItem): string | null {
   const action = item.action as Record<string, unknown> | undefined;
   if (!action?.["path"] && !item.word) return null;
   // NOTE: "path" is not unique.  Items may point to other lines of the file.
-  return JSON.stringify([item.__sourceIndex, item.word, item.treePath, action]);
+  try {
+    return JSON.stringify([
+      item.__sourceIndex,
+      item.word,
+      item.treePath,
+      action,
+    ]);
+  } catch {
+    // "action" may not be serializable.
+    return null;
+  }
 }
 
 function serializeCacheItem(item: DduItem): DduItem {
