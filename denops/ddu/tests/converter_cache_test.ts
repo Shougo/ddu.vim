@@ -11,6 +11,34 @@ import { assertEquals } from "@std/assert/equals";
 
 type Params = Record<never, never>;
 
+Deno.test("converterCache keeps expanded results in source order", async () => {
+  const denops = {
+    call: () => Promise.resolve(""),
+    cmd: () => Promise.resolve(),
+  } as unknown as Denops;
+  const loader = new Loader();
+  loader.registerExtension("source", "grep", new GrepSource());
+  const converter = new PrefixConverter();
+  converter.filter = ({ items }) =>
+    Promise.resolve(
+      items.flatMap((item) =>
+        item.word === "match 2" ? [item, { ...item, word: "extra" }] : [item]
+      ),
+    );
+  loader.registerExtension("filter", "expand", converter);
+  const ddu = new Ddu(loader, new Lock(0));
+  await ddu.start(denops, defaultContext(), {
+    ...defaultDduOptions(),
+    converterCache: true,
+    sources: [{ name: "grep", options: { converters: ["expand"] } }],
+  }, {});
+  const words = () => ddu.getItems().map((item) => item.word);
+  const expected = ["match 1", "match 2", "extra", "match 3"];
+  assertEquals(words(), expected);
+  await ddu.redraw(denops);
+  assertEquals(words(), expected);
+});
+
 class GrepSource extends BaseSource<Params> {
   override kind = "file";
   override gather(): ReadableStream<Item[]> {

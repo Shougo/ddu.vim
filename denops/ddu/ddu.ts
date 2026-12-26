@@ -2360,7 +2360,7 @@ export class Ddu {
       }
 
       // Run converters only on cache-miss items
-      const freshlyConverted: DduItem[] = [];
+      const freshlyConverted: DduItem[][] = [];
       for (const item of missItems) {
         // NOTE: Converters may change "word" or "action".
         const key = makeConverterCacheKey(item);
@@ -2374,7 +2374,7 @@ export class Ddu {
           input,
           [item],
         );
-        freshlyConverted.push(...converted);
+        freshlyConverted.push(converted);
 
         // Cache the converted item, but store ONLY converter-produced
         // highlights (after - before).
@@ -2412,8 +2412,10 @@ export class Ddu {
       for (let i = 0; i < items.length; i++) {
         if (hitMask[i]) {
           result.push(items[i]);
-        } else if (freshIdx < freshlyConverted.length) {
-          result.push(freshlyConverted[freshIdx++]);
+        } else {
+          for (const converted of freshlyConverted[freshIdx++]) {
+            result.push(converted);
+          }
         }
       }
       items = result;
